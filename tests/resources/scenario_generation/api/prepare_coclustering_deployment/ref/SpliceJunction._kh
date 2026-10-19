@@ -1,7 +1,7 @@
 // Scenario for task prepare_coclustering_deployment
 // Dictionary file and class settings
 ClassManagement.OpenFile
-ClassFileName SpliceJunction.kdic //
+ClassFileName __dictionaryFilePath__
 OK
 
 // Prepare deployment window
@@ -9,33 +9,36 @@ LearningTools.PrepareDeployment
 
 // Coclustering file
 SelectInputCoclustering
-InputCoclusteringFileName SpliceJunction._khc //
+InputCoclusteringFileName __coclusteringFilePath__
 OK
 
 // Simplification settings
-PostProcessingSpec.MaxPreservedInformation 0
-PostProcessingSpec.MaxCellNumber 0
-PostProcessingSpec.MaxTotalPartNumber 0
-PostProcessingSpec.PostProcessedAttributes.List.Key SampleId
-PostProcessingSpec.PostProcessedAttributes.MaxPartNumber 32
-PostProcessingSpec.PostProcessedAttributes.List.Key NonExistentVar
-PostProcessingSpec.PostProcessedAttributes.MaxPartNumber 64
+PostProcessingSpec.MaxPreservedInformation __maxPreservedInformation__
+PostProcessingSpec.MaxCellNumber __maxCells__
+PostProcessingSpec.MaxTotalPartNumber __maxTotalParts__
+LOOP __maxPartNumbers__
+PostProcessingSpec.PostProcessedAttributes.List.Key __dataPath__
+PostProcessingSpec.PostProcessedAttributes.MaxPartNumber __maxPartNumber__
+END LOOP
 
 // Deployment dictionary settings
-DeploymentSpec.InputClassName SpliceJunction
-DeploymentSpec.InputObjectArrayAttributeName SampleId
-DeploymentSpec.DeployedAttributeName NonExistentVar
-DeploymentSpec.BuildPredictedClusterAttribute true
-DeploymentSpec.BuildClusterDistanceAttributes false
-DeploymentSpec.BuildFrequencyRecodingAttributes false
-DeploymentSpec.OutputAttributesPrefix
+DeploymentSpec.InputClassName __dictionaryName__
+DeploymentSpec.InputObjectArrayAttributeName __tableVariable__
+DeploymentSpec.DeployedAttributeName __deployedVariableName__
+DeploymentSpec.BuildPredictedClusterAttribute __buildClusterVariable__
+DeploymentSpec.BuildClusterDistanceAttributes __buildDistanceVariables__
+DeploymentSpec.BuildFrequencyRecodingAttributes __buildFrequencyVariables__
+DeploymentSpec.OutputAttributesPrefix __variablesPrefix__
 
 // Output settings
-CoclusteringDictionaryFileName SpliceJunctionResults/SpliceJunctionCoclusteringResults.khcj //
+CoclusteringDictionaryFileName __coclusteringDictionaryFilePath__
 
 // Execute prepare deployment
 PrepareDeployment
 Exit
+
+Exit // Close
+OK // Close
 
 // End of scenario for task prepare_coclustering_deployment
 

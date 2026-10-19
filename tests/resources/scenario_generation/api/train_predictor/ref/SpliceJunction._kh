@@ -1,73 +1,87 @@
 // Scenario for task train_predictor
 // Dictionary file and class settings
 ClassManagement.OpenFile
-ClassFileName SpliceJunction.kdic //
+ClassFileName __dictionaryFilePath__
 OK
 
 // Train/test database settings
-TrainDatabase.ClassName SpliceJunction
+TrainDatabase.ClassName __dictionaryName__
 TrainDatabase.DatabaseSpec.Data.DatabaseFiles.List.Key
-TrainDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName SpliceJunction.csv //
-TrainDatabase.DatabaseSpec.Data.DatabaseFiles.List.Key DNA
-TrainDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName SpliceJunctionDNABidon.csv //
-TrainDatabase.DatabaseSpec.Data.HeaderLineUsed true
-TrainDatabase.DatabaseSpec.Data.FieldSeparator
+TrainDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName __dataTablePath__
+LOOP __additionalDataTables__
+TrainDatabase.DatabaseSpec.Data.DatabaseFiles.List.Key __dataPath__
+TrainDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName __filePath__
+END LOOP
+TrainDatabase.DatabaseSpec.Data.HeaderLineUsed __headerLine__
+TrainDatabase.DatabaseSpec.Data.FieldSeparator __fieldSeparator__
+IF __detectFormat__
 TrainDatabase.DatabaseSpec.Data.DatabaseFormatDetector.DetectFileFormat
-TrainDatabase.DatabaseSpec.Sampling.SampleNumberPercentage 70.0
-TrainDatabase.DatabaseSpec.Sampling.SamplingMode Include sample
-TrainDatabase.DatabaseSpec.Selection.SelectionAttribute
-TrainDatabase.DatabaseSpec.Selection.SelectionValue
-TrainDatabase.TestDatabaseSpecificationMode Complementary
+END IF
+TrainDatabase.DatabaseSpec.Sampling.SampleNumberPercentage __samplePercentage__
+TrainDatabase.DatabaseSpec.Sampling.SamplingMode __samplingMode__
+TrainDatabase.DatabaseSpec.Selection.SelectionAttribute __selectionVariable__
+TrainDatabase.DatabaseSpec.Selection.SelectionValue __selectionValue__
+TrainDatabase.TestDatabaseSpecificationMode __useComplementAsTest__
 
 // Target variable
-AnalysisSpec.TargetAttributeName Class
-AnalysisSpec.MainTargetModality
+AnalysisSpec.TargetAttributeName __targetVariable__
+AnalysisSpec.MainTargetModality __mainTargetValue__
 
 // Do data preparation only
-AnalysisSpec.PredictorsSpec.AdvancedSpec.DataPreparationOnly false
+AnalysisSpec.PredictorsSpec.AdvancedSpec.DataPreparationOnly __doDataPreparationOnly__
 
 // Selective Naive Bayes settings
-AnalysisSpec.PredictorsSpec.AdvancedSpec.SelectiveNaiveBayesParameters.TrainParameters.MaxEvaluatedAttributeNumber 0
-AnalysisSpec.PredictorsSpec.AdvancedSpec.SelectiveNaiveBayesParameters.SelectionParameters.MaxSelectedAttributeNumber 0
+AnalysisSpec.PredictorsSpec.AdvancedSpec.SelectiveNaiveBayesParameters.TrainParameters.MaxEvaluatedAttributeNumber __maxEvaluatedVariables__
+AnalysisSpec.PredictorsSpec.AdvancedSpec.SelectiveNaiveBayesParameters.SelectionParameters.MaxSelectedAttributeNumber __maxSelectedVariables__
 
 // Feature engineering
-AnalysisSpec.PredictorsSpec.ConstructionSpec.MaxTextFeatureNumber 10000
-AnalysisSpec.PredictorsSpec.ConstructionSpec.MaxTreeNumber 10
-AnalysisSpec.PredictorsSpec.ConstructionSpec.MaxAttributePairNumber 0
+AnalysisSpec.PredictorsSpec.ConstructionSpec.MaxTextFeatureNumber __maxTextFeatures__
+AnalysisSpec.PredictorsSpec.ConstructionSpec.MaxTreeNumber __maxTrees__
+AnalysisSpec.PredictorsSpec.ConstructionSpec.MaxAttributePairNumber __maxPairs__
 AnalysisSpec.PredictorsSpec.AdvancedSpec.InspectAttributePairsParameters
-AllAttributePairs true
+AllAttributePairs __allPossiblePairs__
+LOOP __specificPairs__
+SpecificAttributePairs.InsertItemAfter
+SpecificAttributePairs.FirstName __firstName__
+SpecificAttributePairs.SecondName __secondName__
+END LOOP
 Exit
-AnalysisSpec.PredictorsSpec.ConstructionSpec.KeepSelectedAttributesOnly true
-AnalysisSpec.PredictorsSpec.ConstructionSpec.MaxConstructedAttributeNumber 1000
+AnalysisSpec.PredictorsSpec.ConstructionSpec.KeepSelectedAttributesOnly __keepSelectedVariablesOnly__
+AnalysisSpec.PredictorsSpec.ConstructionSpec.MaxConstructedAttributeNumber __maxConstructedVariables__
 AnalysisSpec.PredictorsSpec.AdvancedSpec.InspectConstructionDomain
+IF __constructionRulesNotEmpty__
 UnselectAll
-ConstructionRules.List.Key TableMode
+END IF
+LOOP __constructionRules__
+ConstructionRules.List.Key __name__
 ConstructionRules.Used true
-ConstructionRules.List.Key TableSelection
-ConstructionRules.Used true
+END LOOP
 Exit
 
 //  Text feature parameters
 AnalysisSpec.PredictorsSpec.AdvancedSpec.InspectTextFeaturesParameters
-TextFeatures words
+TextFeatures __textFeatures__
 Exit
 
 
 // Data preparation (discretization & grouping) settings
-AnalysisSpec.PreprocessingSpec.TargetGrouped false
+AnalysisSpec.PreprocessingSpec.TargetGrouped __groupTargetValue__
 AnalysisSpec.PreprocessingSpec.InspectAdvancedParameters
-DiscretizerUnsupervisedMethodName MODL
-GrouperUnsupervisedMethodName MODL
+DiscretizerUnsupervisedMethodName __discretizationMethod__
+GrouperUnsupervisedMethodName __groupingMethod__
 Exit
 
 // Max parts
-AnalysisSpec.PreprocessingSpec.MaxPartNumber 0
+AnalysisSpec.PreprocessingSpec.MaxPartNumber __maxParts__
 
 // Output settings
-AnalysisResults.ReportFileName SpliceJunctionResults/SpliceJunctionAnalysisResults._khj //
+AnalysisResults.ReportFileName __analysisReportFilePath__
 
 // Build model
 ComputeStats
+
+Exit // Close
+OK // Close
 
 // End of scenario for task train_predictor
 

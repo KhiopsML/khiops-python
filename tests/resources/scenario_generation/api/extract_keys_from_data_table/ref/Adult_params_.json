@@ -1,0 +1,1 @@
+{"dictionaryName": "Adult", "dataTablePath": "Adult.csv", "outputDataTablePath": "AdultKeys.csv", "detectFormat": true, "headerLine": true, "fieldSeparator": "", "outputHeaderLine": true, "outputFieldSeparator": "", "dictionaryFilePath": "Adult.kdic"}

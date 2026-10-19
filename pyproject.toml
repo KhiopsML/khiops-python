@@ -140,6 +140,9 @@ namespaces = false
 [tool.setuptools.dynamic]
 version = {attr = "khiops.__version__"}
 
+[tool.setuptools.package-data]
+"khiops.core.internals" = ["**/*.kht", "**/*.json"]
+
 [project.scripts]
 kh-status = "khiops.tools:kh_status_entry_point"
 kh-samples = "khiops.tools:kh_samples_entry_point"

@@ -2,19 +2,24 @@
 // Dictionary building settings
 ClassManagement.ManageClasses
 BuildClassDefButton
-SourceDataTable.DatabaseSpec.Data.DatabaseName Customer.csv //
-SourceDataTable.DatabaseSpec.Data.HeaderLineUsed true
-SourceDataTable.DatabaseSpec.Data.FieldSeparator
+SourceDataTable.DatabaseSpec.Data.DatabaseName __dataTablePath__
+SourceDataTable.DatabaseSpec.Data.HeaderLineUsed __headerLine__
+SourceDataTable.DatabaseSpec.Data.FieldSeparator __fieldSeparator__
+IF __detectFormat__
 SourceDataTable.DatabaseSpec.Data.DatabaseFormatDetector.DetectFileFormat
+END IF
 BuildClassDef
-ClassName Customer
+ClassName __outputDictionaryName__
 OK
 Exit
 
 // Save dictionary
-ClassFileName Customer.kdic //
+ClassFileName __outputDictionaryFilePath__
 OK
 Exit
+
+Exit // Close
+OK // Close
 
 // End of scenario for task build_dictionary_from_data_table
 

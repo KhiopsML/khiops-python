@@ -1,16 +1,19 @@
 // Scenario for task detect_data_table_format_with_dictionary
 // Dictionary file and class settings
 ClassManagement.OpenFile
-ClassFileName Adult.kdic //
+ClassFileName __dictionaryFilePath__
 OK
 
-TrainDatabase.ClassName Adult
+TrainDatabase.ClassName __dictionaryName__
 
 // Detect format the data table format on the "Extract Keys" window
 LearningTools.ExtractKeysFromDataTable
-SourceDataTable.DatabaseSpec.Data.DatabaseName Adult.csv //
+SourceDataTable.DatabaseSpec.Data.DatabaseName __dataTablePath__
 SourceDataTable.DatabaseSpec.Data.DatabaseFormatDetector.DetectFileFormat
 Exit
+
+Exit // Close
+OK // Close
 
 // End of scenario for task detect_data_table_format_with_dictionary
 
