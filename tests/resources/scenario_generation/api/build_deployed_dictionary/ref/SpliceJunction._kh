@@ -1,16 +1,19 @@
 // Scenario for task build_deployed_dictionary
 // Dictionary file and class settings
 ClassManagement.OpenFile
-ClassFileName SpliceJunction.kdic //
+ClassFileName __dictionaryFilePath__
 OK
 
 // Transfer settings
 LearningTools.TransferDatabase
-ClassName SpliceJunction
+ClassName __dictionaryName__
 BuildTransferredClass
-ClassFileName SpliceJunctionDeployed.kdic //
+ClassFileName __outputDictionaryFilePath__
 OK
 Exit
+
+Exit // Close
+OK // Close
 
 // End of scenario for task build_deployed_dictionary
 

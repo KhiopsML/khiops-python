@@ -1,0 +1,1 @@
+{"dictionaryName": "Adult", "dataTablePath": "Adult.csv", "detectFormat": true, "headerLine": true, "fieldSeparator": "", "samplePercentage": 100.0, "samplingMode": "Include sample", "selectionVariable": "", "selectionValue": "", "additionalDataTables": null, "maxMessages": 20, "dictionaryFilePath": "Adult.kdic"}

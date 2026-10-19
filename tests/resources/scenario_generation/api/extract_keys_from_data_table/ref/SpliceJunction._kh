@@ -1,21 +1,26 @@
 // Scenario for task extract_keys_from_data_table
 // Dictionary file
 ClassManagement.OpenFile
-ClassFileName SpliceJunction.kdic //
+ClassFileName __dictionaryFilePath__
 OK
 
 // Extract keys settings
 LearningTools.ExtractKeysFromDataTable
-ClassName SpliceJunction
-SourceDataTable.DatabaseSpec.Data.DatabaseName SpliceJunction.csv //
-SourceDataTable.DatabaseSpec.Data.HeaderLineUsed true
-SourceDataTable.DatabaseSpec.Data.FieldSeparator
+ClassName __dictionaryName__
+SourceDataTable.DatabaseSpec.Data.DatabaseName __dataTablePath__
+SourceDataTable.DatabaseSpec.Data.HeaderLineUsed __headerLine__
+SourceDataTable.DatabaseSpec.Data.FieldSeparator __fieldSeparator__
+IF __detectFormat__
 SourceDataTable.DatabaseSpec.Data.DatabaseFormatDetector.DetectFileFormat
-TargetDataTable.DatabaseSpec.Data.DatabaseName ./SpliceJunctionKeys.csv //
-TargetDataTable.DatabaseSpec.Data.HeaderLineUsed true
-TargetDataTable.DatabaseSpec.Data.FieldSeparator
+END IF
+TargetDataTable.DatabaseSpec.Data.DatabaseName __outputDataTablePath__
+TargetDataTable.DatabaseSpec.Data.HeaderLineUsed __outputHeaderLine__
+TargetDataTable.DatabaseSpec.Data.FieldSeparator __outputFieldSeparator__
 ExtractKeysFromDataTable
 Exit
+
+Exit // Close
+OK // Close
 
 // End of scenario for task extract_keys_from_data_table
 

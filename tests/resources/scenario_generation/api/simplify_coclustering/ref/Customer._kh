@@ -2,18 +2,25 @@
 // Simplify coclustering settings
 LearningTools.PostProcessCoclustering
 SelectInputCoclustering
-InputCoclusteringFileName Customer._khc //
+InputCoclusteringFileName __coclusteringFilePath__
 OK
-PostProcessingSpec.MaxPreservedInformation 0
-PostProcessingSpec.MaxCellNumber 0
-PostProcessingSpec.MaxTotalPartNumber 0
+PostProcessingSpec.MaxPreservedInformation __maxPreservedInformation__
+PostProcessingSpec.MaxCellNumber __maxCells__
+PostProcessingSpec.MaxTotalPartNumber __maxTotalParts__
+LOOP __maxPartNumbers__
+PostProcessingSpec.PostProcessedAttributes.List.Key __dataPath__
+PostProcessingSpec.PostProcessedAttributes.MaxPartNumber __maxPartNumber__
+END LOOP
 
 // Output settings
-PostProcessedCoclusteringFileName CustomerResults\CustomerSimplifiedCoclusteringResults.khcj //
+PostProcessedCoclusteringFileName __simplifiedCoclusteringFilePath__
 
 // Simplify Coclustering
 PostProcessCoclustering
 Exit
+
+Exit // Close
+OK // Close
 
 // End of scenario for task simplify_coclustering
 
