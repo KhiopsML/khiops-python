@@ -8,81 +8,6 @@
 from collections.abc import Iterable, Mapping, Sequence
 
 
-class SystemSettings:
-    """Khiops system settings
-
-    !!! note
-
-        These settings are not available in the [CommandLineOptions][].
-    """
-
-    def __init__(
-        self,
-        max_cores=None,
-        memory_limit_mb=None,
-        temp_dir="",
-        scenario_prologue="",
-    ):
-        """See class docstring"""
-        self.max_cores = max_cores
-        self.memory_limit_mb = memory_limit_mb
-        self.temp_dir = temp_dir
-        self.scenario_prologue = scenario_prologue
-        self.check()
-
-    def __repr__(self):
-        return (
-            f"System settings: max_cores = {self.max_cores}, "
-            f"memory_limit_mb = {self.memory_limit_mb}, "
-            f"temp_dir = {self.temp_dir}, "
-            f"scenario_prologue = {self.scenario_prologue}"
-        )
-
-    def check(self):
-        """Checks the types of the system settings
-
-        Raises
-        ------
-        TypeError
-            If any of the system settings does not have the proper type.
-        ValueError
-            If `max_cores` or `memory_limit_mb` are set to negative numbers.
-        """
-        # Check the field types and ranges where applicable
-        if self.max_cores is not None:
-            if not isinstance(self.max_cores, int):
-                raise TypeError(type_error_message("max_cores", self.max_cores, int))
-            if self.max_cores < 0:
-                raise ValueError(
-                    f"max_cores must be non-negative (it is {self.max_cores})"
-                )
-        if self.memory_limit_mb is not None:
-            if not isinstance(self.memory_limit_mb, int):
-                raise TypeError(
-                    type_error_message("memory_limit_mb", self.memory_limit_mb, int)
-                )
-            if self.memory_limit_mb < 0:
-                raise ValueError(
-                    "memory_limit_mb must be non-negative "
-                    f"(it is {self.memory_limit_mb})"
-                )
-        if not is_string_like(self.temp_dir):
-            raise TypeError(
-                type_error_message(
-                    "temp_dir",
-                    self.temp_dir,
-                    str,
-                    bytes,
-                )
-            )
-        if not is_string_like(self.scenario_prologue):
-            raise TypeError(
-                type_error_message(
-                    "scenario_prologue", self.scenario_prologue, str, bytes
-                )
-            )
-
-
 class CommandLineOptions:
     """Khiops command line options
 
@@ -132,10 +57,11 @@ class CommandLineOptions:
         print(command_line_options)
         return "Khiops command line options: " + " ".join(command_line_options)
 
-    def build_command_line_options(self, scenario_path):
+    def build_command_line_options(self, scenario_path, parameters_path):
         # Enable batch execution
         command_line_options = ["-b"]
         command_line_options += ["-i", scenario_path]
+        command_line_options += ["-j", parameters_path]
         if self.output_scenario_path:
             command_line_options += ["-o", self.output_scenario_path]
         if self.log_file_path:
@@ -290,3 +216,33 @@ def is_iterable(test_object):
     return isinstance(test_object, (Sequence, Iterable)) and not is_string_like(
         test_object
     )
+
+
+def snake_to_camel(snake_str):
+    """
+    Convert a snake_case string to camelCase.
+
+    Args:
+        snake_str (str): The snake_case string.
+
+    Returns:
+        str: The camelCase version of the input string.
+    """
+    components = snake_str.split("_")
+    return components[0] + "".join(x.title() for x in components[1:])
+
+
+def snake_to_camel_locals(input_dict):
+    """
+    Converts all keys in the provided dictionary from snake_case to camelCase.
+    """
+    # Create a snapshot of the keys to avoid a RuntimeError (dictionary keys changed)
+    locals_keys = list(input_dict.keys())
+    for name in locals_keys:
+        value = input_dict[name]
+        input_dict[snake_to_camel(name)] = input_dict.pop(name)
+        if value is not None and isinstance(value, list):
+            for item in value:
+                item_keys = list(item.keys())
+                for field_name in item_keys:
+                    item[snake_to_camel(field_name)] = item.pop(field_name)

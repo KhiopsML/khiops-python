@@ -1,0 +1,22 @@
+// Resource settings
+
+AnalysisSpec.SystemParameters.MemoryLimit __memoryLimitMb__    // Memory limit in MB
+AnalysisSpec.SystemParameters.MaxCoreNumber __maxCores__      // Max number of processor cores
+AnalysisSpec.SystemParameters.TemporaryDirectoryName __tempDir__    // Temp file directory
+
+// Dictionary file settings
+ClassManagement.OpenFile
+ClassFileName __dictionaryFilePath__    // Comment to avoid a parsing error as path can contain double slash
+OK
+
+// Export dictionary as JSON file
+ClassManagement.ExportAsJSON
+JSONFileName __jsonDictionaryFilePath__    // Comment to avoid a parsing error as path can contain double slash
+OK
+
+Exit // Close
+OK // Close
+
+// Exit Khiops
+ClassManagement.Quit
+OK

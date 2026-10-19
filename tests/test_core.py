@@ -6,14 +6,12 @@
 ######################################################################################
 """Tests for the khiops.core module"""
 import glob
-import io
 import json
 import math
 import os
 import pathlib
 import shutil
 import tempfile
-import textwrap
 import unittest
 import warnings
 from copy import copy
@@ -22,14 +20,11 @@ from pathlib import Path
 from types import MappingProxyType
 from unittest import mock
 
-import khiops
 import khiops.core as kh
 import khiops.core.internals.filesystems as fs
 from khiops.core import KhiopsRuntimeError, api
 from khiops.core.api import _deprecate_legacy_data_path
-from khiops.core.internals.io import KhiopsOutputWriter
 from khiops.core.internals.runner import KhiopsLocalRunner, KhiopsRunner
-from khiops.core.internals.scenario import ConfigurableKhiopsScenario
 from khiops.core.internals.version import KhiopsVersion
 from tests.test_helper import KhiopsTestHelper
 
@@ -726,7 +721,7 @@ class KhiopsCoreIOTests(unittest.TestCase):
 
         # Use the test runner that only compares the scenarios
         default_runner = kh.get_runner()
-        test_runner = ScenarioWriterRunner(self, test_resources_dir)
+        test_runner = FilesWriterRunner(self, test_resources_dir)
         kh.set_runner(test_runner)
 
         # Run test for all methods and all mock datasets parameters
@@ -736,7 +731,7 @@ class KhiopsCoreIOTests(unittest.TestCase):
             test_runner.test_name = method_name
 
             # Clean the directory for this method's tests
-            cleanup_dir(test_runner.output_scenario_dir, "*/output/*._kh", verbose=True)
+            cleanup_dir(test_runner.output_dir, "*/output/*_.json", verbose=True)
 
             # Test for each dataset mock parameters
             for dataset, dataset_method_args in method_full_args.items():
@@ -751,9 +746,9 @@ class KhiopsCoreIOTests(unittest.TestCase):
                     # Compare the reference with the output
                     assert_files_equal(
                         self,
-                        test_runner.ref_scenario_path,
-                        test_runner.output_scenario_path,
-                        line_comparator=scenario_line_comparator,
+                        test_runner.ref_parameters_json_path,
+                        test_runner.output_parameters_json_path,
+                        line_comparator=default_line_comparator,
                     )
 
         # Restore the default runner
@@ -768,7 +763,7 @@ class KhiopsCoreIOTests(unittest.TestCase):
 
         # Use the test runner that only compares the scenarios
         default_runner = kh.get_runner()
-        test_runner = ScenarioWriterRunner(self, test_resources_dir)
+        test_runner = FilesWriterRunner(self, test_resources_dir)
         kh.set_runner(test_runner)
 
         # Obtain mock arguments for each API call
@@ -780,7 +775,7 @@ class KhiopsCoreIOTests(unittest.TestCase):
             test_runner.test_name = method_name
 
             # Clean the directory for this method's tests
-            cleanup_dir(test_runner.output_scenario_dir, "*/output/*._kh", verbose=True)
+            cleanup_dir(test_runner.output_dir, "*/output/*._kh", verbose=True)
             test_runner.subtest_name = "Customer"
             with self.subTest(method=method_name):
                 # Get the API function and its args and kwargs
@@ -811,9 +806,9 @@ class KhiopsCoreIOTests(unittest.TestCase):
                 # Compare the reference with the output
                 assert_files_equal(
                     self,
-                    test_runner.ref_scenario_path,
-                    test_runner.output_scenario_path,
-                    line_comparator=scenario_line_comparator,
+                    test_runner.ref_parameters_json_path,
+                    test_runner.output_parameters_json_path,
+                    line_comparator=default_line_comparator,
                 )
 
         # Restore the default runner
@@ -861,10 +856,10 @@ class KhiopsCoreIOTests(unittest.TestCase):
 
         # Use the test runner that only compares the scenarios
         default_runner = kh.get_runner()
-        test_runner = ScenarioWriterRunner(self, test_resources_dir)
+        test_runner = FilesWriterRunner(self, test_resources_dir)
         test_runner.test_name = "system_settings"
         test_runner.subtest_name = "default"
-        cleanup_dir(test_runner.output_scenario_dir, "*/output/*._kh")
+        cleanup_dir(test_runner.output_dir, "*/output/*._kh")
         kh.set_runner(test_runner)
 
         # Call check_database (could be any other method), with the common execution
@@ -882,40 +877,12 @@ class KhiopsCoreIOTests(unittest.TestCase):
         # Compare the reference with the output
         assert_files_equal(
             self,
-            test_runner.ref_scenario_path,
-            test_runner.output_scenario_path,
-            line_comparator=scenario_line_comparator,
+            test_runner.ref_parameters_json_path,
+            test_runner.output_parameters_json_path,
+            line_comparator=default_line_comparator,
         )
 
         # Set the runner to the default one
-        kh.set_runner(default_runner)
-
-    def test_runner_version(self):
-        """Test that the runner respects the _write_version internal parameter"""
-        # Create the root directory of these tests
-        test_resources_dir = os.path.join(resources_dir(), "scenario_generation")
-
-        # Use the test runner that only compares the scenarios, set _write_version
-        default_runner = kh.get_runner()
-        test_runner = ScenarioWriterRunner(self, test_resources_dir)
-        test_runner.test_name = "runner_version"
-        test_runner.subtest_name = "default"
-        test_runner._write_version = True
-        cleanup_dir(test_runner.output_scenario_dir, "*/output/*._kh")
-        kh.set_runner(test_runner)
-
-        # Call check_database (could be any other method)
-        kh.check_database("a.kdic", "dict_name", "data.txt")
-
-        # Check that the output scenario path has the version in its first line
-        with open(
-            test_runner.output_scenario_path, "r", encoding="ascii"
-        ) as scenario_file:
-            first_line = next(scenario_file).strip()
-        self.assertEqual(
-            first_line, f"// Generated by khiops-python {khiops.__version__}"
-        )
-
         kh.set_runner(default_runner)
 
     def test_std_streams_files(self):
@@ -1255,8 +1222,8 @@ class KhiopsGlobalSystemParameterTests(unittest.TestCase):
 
         get_task_runner.assert_called_once_with(4)
         task_runner.run.assert_called_once()
-        system_settings = task_runner.run.call_args.kwargs["system_settings"]
-        self.assertEqual(system_settings.max_cores, 4)
+        max_cores = task_runner.run.call_args.args[1]["max_cores"]
+        self.assertEqual(max_cores, 4)
 
     def test_empty_inherited_values_are_reported_as_unset(self):
         """Test an empty environment variable is not reported as a default"""
@@ -2854,8 +2821,8 @@ class KhiopsCoreServicesTests(unittest.TestCase):
         )
 
 
-class ScenarioWriterRunner(KhiopsRunner):
-    """A khiops runner that only generates scenarios to a specific subdirectory"""
+class FilesWriterRunner(KhiopsRunner):
+    """A khiops runner that only generates the files to a specific subdirectory"""
 
     def __init__(self, test_case, root_dir):
         super().__init__()
@@ -2866,58 +2833,51 @@ class ScenarioWriterRunner(KhiopsRunner):
         self.create_ref = False
         self._initialize_khiops_version()
 
-        # Do not write the khiops-python version to the scenarios
-        self._write_version = False
-
     def _initialize_khiops_version(self):
         self._khiops_version = KhiopsVersion("10.6.0-b.0")
 
     @property
-    def ref_scenario_dir(self):
+    def ref_dir(self):
         assert self.test_name is not None
         return os.path.join(self.root_dir, self.test_name, "ref")
 
     @property
-    def ref_scenario_path(self):
-        assert self.subtest_name is not None
-        return os.path.join(self.ref_scenario_dir, f"{self.subtest_name}._kh")
-
-    @property
-    def output_scenario_dir(self):
+    def output_dir(self):
         assert self.test_name is not None
         return os.path.join(self.root_dir, self.test_name, "output")
 
     @property
-    def output_scenario_path(self):
+    def ref_parameters_json_path(self):
         assert self.subtest_name is not None
-        return os.path.join(self.output_scenario_dir, f"{self.subtest_name}._kh")
+        return os.path.join(self.ref_dir, f"{self.subtest_name}_params_.json")
 
     @property
-    def execution_scenario_path(self):
+    def output_parameters_json_path(self):
         assert self.subtest_name is not None
-        return os.path.join(self.output_scenario_dir, f"{self.subtest_name}_exec_._kh")
+        return os.path.join(self.output_dir, f"{self.subtest_name}_params_.json")
 
-    def _create_scenario_file(self, task):
-        return self.execution_scenario_path
+    def _create_parameters_json_file(self, task):
+        return self.output_parameters_json_path
 
-    def _write_task_scenario_file(
-        self, task, task_args, system_settings, force_ansi_scenario=False
+    def _write_task_template_and_parameters_files(
+        self, task, task_args, force_ansi_scenario=False
     ):
-        """Create the scenario and compare it to a reference"""
-        # Create the execution scenario files with the parent method
-        scenario_path = super()._write_task_scenario_file(
-            task, task_args, system_settings
+        """Create the tasks files"""
+        # Create the template and parameters files with the parent method
+        (
+            scenario_path,
+            parameters_path,
+        ) = super()._write_task_template_and_parameters_files(
+            task,
+            task_args,
         )
 
-        # Create the reference if does not exists
+        # Create the references they do not exist
         if self.create_ref:
-            os.makedirs(self.ref_scenario_dir, exist_ok=True)
-            shutil.copy(self.output_scenario_path, self.ref_scenario_path)
+            os.makedirs(self.ref_dir, exist_ok=True)
+            shutil.copy(self.output_parameters_json_path, self.ref_parameters_json_path)
 
-        # Copy the execution scenario (which is erased) to compare afterwards
-        shutil.copy(self.execution_scenario_path, self.output_scenario_path)
-
-        return scenario_path
+        return scenario_path, parameters_path
 
     def run(
         self,
@@ -2925,7 +2885,6 @@ class ScenarioWriterRunner(KhiopsRunner):
         task_args,
         command_line_options=None,
         trace=False,
-        system_settings=None,
         stdout_file_path="",
         stderr_file_path="",
         force_ansi_scenario=False,
@@ -2937,7 +2896,6 @@ class ScenarioWriterRunner(KhiopsRunner):
             task_args,
             command_line_options,
             trace=trace,
-            system_settings=system_settings,
             force_ansi_scenario=force_ansi_scenario,
         )
 
@@ -2961,6 +2919,7 @@ class ScenarioWriterRunner(KhiopsRunner):
         self,
         tool_name,
         scenario_path,
+        parameters_path,
         command_line_options,
         trace,
     ):
@@ -3013,43 +2972,6 @@ def default_line_comparator(
                 + f"Ref byte            : {first_diff_ref_byte}\n"
                 + f"Output byte         : {first_diff_output_byte}"
             )
-
-
-PATH_STATEMENTS = [
-    "ClassFileName",
-    "EvaluationFileName",
-    "ImportFileName",
-    "InputCoclusteringFileName",
-    "CoclusteringDictionaryFileName",
-    "ClusterFileName",
-    "JSONFileName",
-    "PostProcessedCoclusteringFileName",
-    "TargetDataTable.DatabaseName",
-    "TargetDatabase.DatabaseFiles.DataTableName",
-    "AnalysisResults.ReportFileName",
-    "AnalysisResults.CoclusteringFileName",
-    "SourceDataTable.DatabaseSpec.Data.DatabaseName",
-    "TargetDataTable.DatabaseSpec.Data.DatabaseName",
-    "TrainDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName",
-    "SourceDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName",
-    "TargetDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName",
-    "EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName",
-]
-
-
-def scenario_line_comparator(
-    ref_line, output_line, ref_file_path, output_file_path, line_number
-):
-    # Special case for paths: Check if there is path field in the line and if it is the
-    # case analyze it with a special function
-    for path_statement in PATH_STATEMENTS:
-        bytes_path_statement = bytes(path_statement, encoding="ascii")
-        if bytes_path_statement in ref_line:
-            return equal_path_statement(ref_line, output_line, line_number)
-
-    default_line_comparator(
-        ref_line, output_line, ref_file_path, output_file_path, line_number
-    )
 
 
 def find_first_different_byte(ref_line, output_line):
@@ -3208,259 +3130,6 @@ class KhiopsCoreVariousTests(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 KhiopsVersion(version)
-
-    def test_scenario_generation(self):
-        """Test the scenario generation from template and arguments"""
-        templates = {
-            "raw_lines": """
-            // A scenario comment
-            SomeStatement
-
-            AnotherStatementWithAValue a_value
-            """,
-            "opt_argument": """
-            __OPT__
-            __opt_argument__
-            A.Statement
-            Another.StatementWithValue some_value
-            __END_OPT__
-            """,
-            "single_type_list_argument": """
-            __LIST__
-            __list_argument__
-            Prologue.Statement
-            Another.Prologue.Statement
-            ListArgument.InsertItemAfter
-            ListArgument.SingleTupleValue
-            __END_LIST__
-            """,
-            "tuple_type_list_argument": """
-            __LIST__
-            __list_argument__
-            ListArgument.InsertItemAfter
-            ListArgument.FirstTupleValue
-            ListArgument.SecondTupleValue
-            ListArgument.ThirdTupleValue
-            __END_LIST__
-            """,
-            "dict_argument": """
-            __DICT__
-            __dict_argument__
-            Prologue.Statement
-            DictArgument.Key
-            DictArgument.Value
-            __END_DICT__
-            """,
-        }
-
-        arguments = {
-            ("raw_lines", "default"): {},
-            ("opt_argument", "true"): {"__opt_argument__": "true"},
-            ("opt_argument", "false"): {"__opt_argument__": "false"},
-            ("single_type_list_argument", "default"): {
-                "__list_argument__": ["Val1", "Val2"]
-            },
-            ("tuple_type_list_argument", "default"): {
-                "__list_argument__": [
-                    ("Val11", "Val12", "Val13"),
-                    ("Val21", "Val22", "Val23"),
-                ]
-            },
-            ("dict_argument", "default"): {
-                "__dict_argument__": {"Key1": "Val1", "Key2": "Val2"}
-            },
-            ("dict_argument", "list_input"): {"__dict_argument__": ["Key1", "Key2"]},
-        }
-
-        expected_scenarios = {
-            (
-                "raw_lines",
-                "default",
-            ): """
-            // A scenario comment
-            SomeStatement
-
-            AnotherStatementWithAValue a_value
-            """,
-            (
-                "opt_argument",
-                "true",
-            ): """
-            A.Statement
-            Another.StatementWithValue some_value
-            """,
-            ("opt_argument", "false"): "",
-            (
-                "single_type_list_argument",
-                "default",
-            ): """
-            Prologue.Statement
-            Another.Prologue.Statement
-            ListArgument.InsertItemAfter
-            ListArgument.SingleTupleValue Val1
-            ListArgument.InsertItemAfter
-            ListArgument.SingleTupleValue Val2
-            """,
-            (
-                "tuple_type_list_argument",
-                "default",
-            ): """
-            ListArgument.InsertItemAfter
-            ListArgument.FirstTupleValue Val11
-            ListArgument.SecondTupleValue Val12
-            ListArgument.ThirdTupleValue Val13
-            ListArgument.InsertItemAfter
-            ListArgument.FirstTupleValue Val21
-            ListArgument.SecondTupleValue Val22
-            ListArgument.ThirdTupleValue Val23
-            """,
-            (
-                "dict_argument",
-                "default",
-            ): """
-            Prologue.Statement
-            DictArgument.Key Key1
-            DictArgument.Value Val1
-            DictArgument.Key Key2
-            DictArgument.Value Val2
-            """,
-            (
-                "dict_argument",
-                "list_input",
-            ): """
-            Prologue.Statement
-            DictArgument.Key Key1
-            DictArgument.Value true
-            DictArgument.Key Key2
-            DictArgument.Value true
-            """,
-        }
-
-        for (
-            template_name,
-            argument_set,
-        ), expected_scenario in expected_scenarios.items():
-            with self.subTest(template_name=template_name, argument_set=argument_set):
-                # Dedent the template and the expected scenario
-                template_code = textwrap.dedent(templates[template_name]).lstrip()
-                expected_scenario = textwrap.dedent(expected_scenario).lstrip()
-
-                # Detemplatize the scenario with the fixture arguments
-                stream = io.BytesIO()
-                writer = KhiopsOutputWriter(stream)
-                scenario = ConfigurableKhiopsScenario(template_code)
-                scenario.write(writer, arguments[template_name, argument_set])
-                output_scenario = stream.getvalue().decode("ascii").replace("\r", "")
-
-                # Compare the output scenario and the expected fixture
-                self.assertEqual(output_scenario, expected_scenario)
-
-    def test_invalid_templates(self):
-        # Define the fixtures
-        templates = {
-            "invalid_keyword": """
-            __SECTION__
-            Statement
-            __END__SECTION__
-            """,
-            "invalid_statement": """
-            __OPT__
-            __opt_argument__
-            invalid_statement.NotValid
-            __END_OPT__
-            """,
-            "opt_no_arg": """
-            __OPT__
-            Statement
-            __END_OPT__
-            """,
-            "opt_no_end": """
-            __OPT__
-            Statement
-            """,
-            "list_no_arg": """
-            __LIST__
-            Argument.InsertItemAfter
-            Argument.Value
-            __END_LIST__
-            """,
-            "list_bad_arg": """
-            __LIST__
-            list_argument
-            Argument.InsertItemAfter
-            Argument.Value
-            __END_LIST__
-            """,
-            "list_no_insert": """
-            __LIST__
-            __list_argument__
-            Argument.NoInsert
-            Argument.Value
-            __END_LIST__
-            """,
-            "list_too_few_lines": """
-            __LIST__
-            __list_argument__
-            __END_LIST__
-            """,
-            "list_no_end": """
-            __LIST__
-            __list_argument__
-            """,
-            "list_no_value": """
-            __LIST__
-            __list_argument__
-            Prologue.FirstStatement
-            Argument.InsertItemAfter
-            __END_LIST__
-            """,
-            "dict_no_arg": """
-            __DICT__
-            Argument.Key
-            Argument.Value
-            __END_DICT__
-            """,
-            "dict_no_key": """
-            __DICT__
-            __dict_value__
-            Argument.KeyValue
-            Argument.Value
-            __END_DICT__
-            """,
-            "dict_too_few_lines": """
-            __DICT__
-            __dict_argument__
-            __END_DICT__
-            """,
-            "dict_no_end": """
-            __DICT__
-            __dict_argument__
-            """,
-        }
-        # pylint: disable=line-too-long
-        error_msgs = {
-            "invalid_keyword": "Expected keyword __DICT__, __OPT__ or __LIST__",
-            "invalid_statement": "Statement must contain only alphabetic characters and '.'",
-            "opt_no_arg": "__OPT__ template parameter name does not conform to the __param__ notation",
-            "opt_no_end": "__OPT__ section has no matching __END_OPT__",
-            "list_no_arg": "__LIST__ template parameter name does not conform to the __param__ notation",
-            "list_bad_arg": "__LIST__ template parameter name does not conform to the __param__ notation",
-            "list_no_insert": "__LIST__ section does not contain list statement ending with '.InsertItemAfter'",
-            "list_too_few_lines": "__LIST__ section must have at least 3 statements",
-            "list_no_end": "__LIST__ section has no matching __END_LIST__",
-            "list_no_value": "__LIST__ section does not contain any value statement",
-            "dict_no_arg": "__DICT__ template parameter name does not conform to the __param__ notation",
-            "dict_no_key": "__DICT__ key statement must end with '.Key'",
-            "dict_too_few_lines": "__DICT__ section must have at least 2 statements",
-            "dict_no_end": "__DICT__ section has no matching __END_DICT__",
-        }
-        # pylint: enable=line-too-long
-
-        # Test that the templates fail with the proper message
-        for template_name, template_code in templates.items():
-            with self.subTest(template_name=template_name, template_code=template_code):
-                with self.assertRaisesRegex(ValueError, error_msgs[template_name]):
-                    ConfigurableKhiopsScenario(template_code)
 
     def test_raise_exception_on_error_case_without_a_message(self):
         with self.assertRaises(KhiopsRuntimeError) as context:

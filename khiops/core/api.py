@@ -20,6 +20,7 @@ import io
 import os
 import threading
 import warnings
+from collections.abc import Iterable
 from types import MappingProxyType
 
 import khiops.core.internals.filesystems as fs
@@ -27,7 +28,6 @@ from khiops.core.dictionary import DictionaryDomain
 from khiops.core.exceptions import KhiopsRuntimeError
 from khiops.core.internals.common import (
     CommandLineOptions,
-    SystemSettings,
     deprecation_message,
     is_string_like,
     type_error_message,
@@ -414,15 +414,13 @@ def _run_task(task_name, task_args):
     stdout_file_path = task_args["stdout_file_path"]
     stderr_file_path = task_args["stderr_file_path"]
 
-    command_line_options, system_settings, task_called_with_domain = (
-        _preprocess_arguments(task_args)
-    )
+    command_line_options, task_called_with_domain = _preprocess_arguments(task_args)
 
     # Obtain the api function from the registry
     task = get_task_registry().get_task(task_name, get_khiops_version())
 
     # Use a call-local runner if max_cores overrides the current settings
-    khiops_runner = _get_task_runner(system_settings.max_cores)
+    khiops_runner = _get_task_runner(task_args.get("max_cores"))
 
     # Execute the Khiops task and cleanup when necessary
     try:
@@ -431,7 +429,6 @@ def _run_task(task_name, task_args):
             task_args,
             command_line_options=command_line_options,
             trace=trace,
-            system_settings=system_settings,
             stdout_file_path=stdout_file_path,
             stderr_file_path=stderr_file_path,
         )
@@ -474,41 +471,10 @@ def _preprocess_arguments(args):
         task_file_path=(args["task_file_path"] if "task_file_path" in args else ""),
     )
 
-    # Create a system settings object
-    system_settings = SystemSettings()
-    for arg in args:
-        if arg == "max_cores":
-            max_cores = args[arg]
-            if max_cores is not None:
-                # This `max_cores` system setting will be used in the khiops scenario
-                # to limit the CPU cores to use for the training.
-                # An additional environment variable (local to this specific run)
-                # MUST also be set in the runner to avoid allocating
-                # all the available CPU cores.
-                # Thus, allocated CPU cores = max number of CPU cores used
-                system_settings.max_cores = int(max_cores)
-        elif arg == "memory_limit_mb":
-            memory_limit_mb = args[arg]
-            if memory_limit_mb is not None:
-                system_settings.memory_limit_mb = int(memory_limit_mb)
-        elif arg == "temp_dir":
-            temp_dir = args[arg]
-
-            # temp_dir is set to a non-empty string
-            if temp_dir:
-                system_settings.temp_dir = temp_dir
-        elif arg == "scenario_prologue":
-            scenario_prologue = args[arg]
-
-            # User-defined scenario prologue is set to a non-empty string
-            if scenario_prologue:
-                system_settings.scenario_prologue = scenario_prologue
-    system_settings.check()
-
     # Clean the args to leave only the task arguments
     _clean_task_args(args)
 
-    return command_line_options, system_settings, task_is_called_with_domain
+    return command_line_options, task_is_called_with_domain
 
 
 def _deprecate_legacy_data_path(data_path_task_arg_name, task_args):
@@ -646,10 +612,9 @@ def _preprocess_task_arguments(task_args):
     # Transform the use_complement_as_test bool parameter to its string counterpart
     if "use_complement_as_test" in task_args:
         if task_args["use_complement_as_test"]:
-            task_args["test_database_mode"] = "Complementary"
+            task_args["use_complement_as_test"] = "Complementary"
         else:
-            task_args["test_database_mode"] = "none"
-        del task_args["use_complement_as_test"]
+            task_args["use_complement_as_test"] = "none"
 
     # Preprocess the database format parameters
     if "detect_format" in task_args:
@@ -683,6 +648,64 @@ def _preprocess_task_arguments(task_args):
         "output_additional_data_tables",
     ):
         _deprecate_legacy_data_path(data_path_task_arg_name, task_args)
+        # Replace the dict data structure by a list of dict expected by Khiops
+        if data_path_task_arg_name in task_args and isinstance(
+            task_args[data_path_task_arg_name], dict
+        ):
+            new_list = []
+            for k in task_args[data_path_task_arg_name].keys():
+                new_list.append(
+                    {"dataPath": k, "filePath": task_args[data_path_task_arg_name][k]}
+                )
+            task_args[data_path_task_arg_name] = new_list
+
+    # Create a new variable 'construction_rules_not_empty'
+    # to control a conditional block in the template
+    if "construction_rules" in task_args:
+        if isinstance(task_args["construction_rules"], Iterable):
+            task_args["construction_rules_not_empty"] = True
+        else:
+            task_args["construction_rules_not_empty"] = False
+    # Normalize all the lists in loop blocks for the Khiops templating
+    if "max_part_numbers" in task_args and isinstance(
+        task_args["max_part_numbers"], dict
+    ):
+        new_list = []
+        for k in task_args["max_part_numbers"].keys():
+            new_list.append(
+                {"dataPath": k, "maxPartNumber": task_args["max_part_numbers"][k]}
+            )
+        task_args["max_part_numbers"] = new_list
+    if "reinforcement_lever_variables" in task_args and isinstance(
+        task_args["reinforcement_lever_variables"], Iterable
+    ):
+        new_list = []
+        for v in task_args["reinforcement_lever_variables"]:
+            new_list.append({"dataPath": v})
+        task_args["reinforcement_lever_variables"] = new_list
+    for name_task_arg_name in (
+        "sort_variables",
+        "coclustering_variables",
+        "construction_rules",
+    ):
+        if name_task_arg_name in task_args and isinstance(
+            task_args[name_task_arg_name], Iterable
+        ):
+            new_list = []
+            for v in task_args[name_task_arg_name]:
+                new_list.append({"name": v})
+            task_args[name_task_arg_name] = new_list
+    if "specific_pairs" in task_args and isinstance(
+        task_args["specific_pairs"], Iterable
+    ):
+        new_list = []
+        for t in task_args["specific_pairs"]:
+            new_list.append({"firstName": t[0], "secondName": t[1]})
+        task_args["specific_pairs"] = new_list
+
+    # Remove scenario_prologue if empty
+    if "scenario_prologue" in task_args and len(task_args["scenario_prologue"]) == 0:
+        del task_args["scenario_prologue"]
 
     # Flatten kwargs
     if "kwargs" in task_args:
@@ -728,7 +751,6 @@ def _clean_task_args(task_args):
 
     More precisely it removes:
         - Command line arguments (they already are in another object).
-        - System settings (they already are in another object).
         - Parameters removed from the API and warns about it.
         - Renamed API parameters and warns about it.
     """
@@ -738,21 +760,13 @@ def _clean_task_args(task_args):
         "output_scenario_path",
         "task_file_path",
     ]
-    system_settings_arg_names = [
-        "max_cores",
-        "memory_limit_mb",
-        "temp_dir",
-        "scenario_prologue",
-    ]
     other_arg_names = [
         "dictionary_file_path_or_domain",
         "trace",
         "stdout_file_path",
         "stderr_file_path",
     ]
-    for arg_name in (
-        command_line_arg_names + system_settings_arg_names + other_arg_names
-    ):
+    for arg_name in command_line_arg_names + other_arg_names:
         if arg_name in task_args:
             del task_args[arg_name]
 
