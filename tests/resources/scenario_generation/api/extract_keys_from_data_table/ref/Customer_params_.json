@@ -1,0 +1,1 @@
+{"dictionaryName": "Customer", "dataTablePath": "Customer.csv", "outputDataTablePath": "CustomerKeys.csv", "detectFormat": true, "headerLine": true, "fieldSeparator": "", "outputHeaderLine": true, "outputFieldSeparator": "", "dictionaryFilePath": "Customer.kdic"}

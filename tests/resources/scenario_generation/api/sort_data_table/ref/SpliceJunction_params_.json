@@ -1,0 +1,1 @@
+{"dictionaryName": "SpliceJunction", "dataTablePath": "SpliceJunction.csv", "outputDataTablePath": "SpliceJunctionSorted.csv", "sortVariables": [{"name": "SampleId"}], "detectFormat": true, "headerLine": true, "fieldSeparator": "", "outputHeaderLine": true, "outputFieldSeparator": "", "dictionaryFilePath": "SpliceJunction.kdic"}

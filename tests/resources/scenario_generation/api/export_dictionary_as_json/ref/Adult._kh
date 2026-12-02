@@ -1,13 +1,16 @@
 // Scenario for task export_dictionary_as_json
 // Dictionary file settings
 ClassManagement.OpenFile
-ClassFileName Adult.kdic //
+ClassFileName __dictionaryFilePath__
 OK
 
 // Export dictionary as JSON file
 ClassManagement.ExportAsJSON
-JSONFileName Adult.kdicj //
+JSONFileName __jsonDictionaryFilePath__
 OK
+
+Exit // Close
+OK // Close
 
 // End of scenario for task export_dictionary_as_json
 

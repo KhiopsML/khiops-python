@@ -1,16 +1,19 @@
 // Scenario for task build_deployed_dictionary
 // Dictionary file and class settings
 ClassManagement.OpenFile
-ClassFileName Customer.kdic //
+ClassFileName __dictionaryFilePath__
 OK
 
 // Transfer settings
 LearningTools.TransferDatabase
-ClassName Customer
+ClassName __dictionaryName__
 BuildTransferredClass
-ClassFileName CustomerDeployed.kdic //
+ClassFileName __outputDictionaryFilePath__
 OK
 Exit
+
+Exit // Close
+OK // Close
 
 // End of scenario for task build_deployed_dictionary
 

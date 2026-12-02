@@ -1,0 +1,1 @@
+{"coclusteringFilePath": "SpliceJunction._khcj", "simplifiedCoclusteringFilePath": "SpliceJunctionResults/SpliceJunctionSimplifiedCoclusteringResults.khcj", "maxPreservedInformation": 0, "maxCells": 0, "maxTotalParts": 0, "maxPartNumbers": [{"dataPath": "SampleId", "maxPartNumber": 32}, {"dataPath": "NonExistentVar", "maxPartNumber": 64}]}

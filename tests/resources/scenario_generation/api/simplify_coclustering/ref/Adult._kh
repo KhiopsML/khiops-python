@@ -2,26 +2,25 @@
 // Simplify coclustering settings
 LearningTools.PostProcessCoclustering
 SelectInputCoclustering
-InputCoclusteringFileName Adult._khc //
+InputCoclusteringFileName __coclusteringFilePath__
 OK
-PostProcessingSpec.MaxPreservedInformation 0
-PostProcessingSpec.MaxCellNumber 0
-PostProcessingSpec.MaxTotalPartNumber 0
-PostProcessingSpec.PostProcessedAttributes.List.Key age
-PostProcessingSpec.PostProcessedAttributes.MaxPartNumber 2
-PostProcessingSpec.PostProcessedAttributes.List.Key workclass
-PostProcessingSpec.PostProcessedAttributes.MaxPartNumber 4
-PostProcessingSpec.PostProcessedAttributes.List.Key race
-PostProcessingSpec.PostProcessedAttributes.MaxPartNumber 8
-PostProcessingSpec.PostProcessedAttributes.List.Key sex
-PostProcessingSpec.PostProcessedAttributes.MaxPartNumber 16
+PostProcessingSpec.MaxPreservedInformation __maxPreservedInformation__
+PostProcessingSpec.MaxCellNumber __maxCells__
+PostProcessingSpec.MaxTotalPartNumber __maxTotalParts__
+LOOP __maxPartNumbers__
+PostProcessingSpec.PostProcessedAttributes.List.Key __dataPath__
+PostProcessingSpec.PostProcessedAttributes.MaxPartNumber __maxPartNumber__
+END LOOP
 
 // Output settings
-PostProcessedCoclusteringFileName AdultResults\AdultSimplifiedCoclusteringResults.khcj //
+PostProcessedCoclusteringFileName __simplifiedCoclusteringFilePath__
 
 // Simplify Coclustering
 PostProcessCoclustering
 Exit
+
+Exit // Close
+OK // Close
 
 // End of scenario for task simplify_coclustering
 
