@@ -415,11 +415,13 @@ class KhiopsRunnerEnvironmentTests(unittest.TestCase):
         # Get path to the Iris dataset
         iris_data_dir = fs.get_child_path(runner.samples_dir, "Iris")
 
-        # Create the subprocess.Popen mock
+        # Create the subprocess.Popen mock that always returns a successful response
         mock_popen = MagicMock()
+        # The real Popen call uses encoding="utf8" and universal_newlines=True,
+        # so khiops_process.communicate() returns stdout and stderr as strings not bytes
         mock_popen.return_value.__enter__.return_value.communicate.return_value = (
-            b"",
-            b"",
+            "Khiops 11.0.2",
+            "",
         )
         mock_popen.return_value.__enter__.return_value.returncode = 0
 
