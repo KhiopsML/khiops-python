@@ -271,6 +271,11 @@ jobs:
           python scripts/extract_dependencies_from_pyproject_toml.py -f "pyproject.toml" -s "\n" --exclude-khiops-family > requires-no-khiops.txt
           Get-Content .\requires-no-khiops.txt `
             | ForEach-Object {python -m pip install $_.toString()}
+
+          # On Windows, the `impi-rt` MPI dependency must be installed
+          # separately, from PyPI, because it is not present on TestPyPI          
+          python -m pip install impi-rt
+
           # khiops-core and khiops-drivers-* must always be installed from TestPyPI in order to avoid distorting usage statistics
           python scripts/extract_dependencies_from_pyproject_toml.py -f "pyproject.toml" -s "\n" --khiops-family-only > requires-khiops.txt
           Get-Content .\requires-khiops.txt `
@@ -287,6 +292,10 @@ jobs:
           # The venv python executable is used here
           Get-Content .\requires-no-khiops.txt `
             | ForEach-Object {& $VenvPython -m pip install $_.toString()}
+
+          # On Windows, the `impi-rt` MPI dependency must be installed
+          # separately, from PyPI, because it is not present on TestPyPI          
+          & $VenvPython -m pip install impi-rt
           Get-Content .\requires-khiops.txt `
             | ForEach-Object {& $VenvPython -m pip install --index-url https://test.pypi.org/simple $_.toString()}
           Remove-Item -force requires-no-khiops.txt 
@@ -328,12 +337,24 @@ jobs:
 
           # Run integration tests on Windows
           Invoke-Expression -Command "$Python -m unittest -v tests.test_khiops_integrations"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Status error: integration tests MUST NOT fail"
+            exit 1
+          }
 
           # Execute Khiops sample (train and deploy model)
           Invoke-Expression -Command "$Python -m khiops.samples.samples -i deploy_model -e"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Status error: Khiops sample MUST NOT fail"
+            exit 1
+          }
 
           # Execute Khiops Coclustering sample (train and deploy model)
           Invoke-Expression -Command "$Python -m khiops.samples.samples -i deploy_coclustering -e"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Status error: Khiops coclustering sample MUST NOT fail"
+            exit 1
+          }
 
           # Install khiops-python in the python venv using the sources
           # The venv python executable is used here

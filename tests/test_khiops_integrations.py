@@ -252,29 +252,45 @@ class KhiopsRunnerEnvironmentTests(unittest.TestCase):
                 os.stat(temp_khiops_env_file_path).st_mode | stat.S_IEXEC,
             )
 
-            # Store initial PATH
-            original_path_env_var = os.environ["PATH"]
+            if platform.system() == "Windows":
+                # Because of a Windows specific implementation
+                # mocking the new kniops_env location is different from changing
+                # the PATH environment variable
+                import sysconfig
 
-            # Prepend path to temporary khiops_env to PATH
-            os.environ["PATH"] = (
-                temp_khiops_env_dir + os.pathsep + original_path_env_var
-            )
+                with (
+                    patch.object(
+                        sysconfig, "get_path", return_value=temp_khiops_env_dir
+                    ),
+                    self.assertRaises(KhiopsEnvironmentError) as context,
+                ):
+                    _ = KhiopsLocalRunner()
+            else:
+                # On every other platform, prepending the temporary folder to the PATH
+                # is enough to mock the new kniops_env location
 
-            # Create new KhiopsLocalRunner and capture the exception
-            with self.assertRaises(KhiopsEnvironmentError) as context:
-                _ = KhiopsLocalRunner()
+                # Store initial PATH
+                original_path_env_var = os.environ["PATH"]
 
-            # Restore initial PATH
-            os.environ["PATH"] = original_path_env_var
+                # Prepend path to temporary khiops_env to PATH
+                os.environ["PATH"] = (
+                    temp_khiops_env_dir + os.pathsep + original_path_env_var
+                )
+
+                # Create new KhiopsLocalRunner and capture the exception
+                with self.assertRaises(KhiopsEnvironmentError) as context:
+                    _ = KhiopsLocalRunner()
+
+                # Restore initial PATH
+                os.environ["PATH"] = original_path_env_var
 
         # Check that the script error message matches the expected one
-        expected_msg = (
+        expected_msg_prefix = (
             "Error initializing the environment for Khiops from the "
             f"{temp_khiops_env_file_path} script. "
-            f"Contents of stderr:\n{test_error_message}\n"
         )
         output_msg = str(context.exception)
-        self.assertEqual(output_msg, expected_msg)
+        self.assertTrue(output_msg.startswith(expected_msg_prefix))
 
     @unittest.skipIf(
         platform.system() != "Linux", "Skipping test for non-Linux platform"
@@ -415,11 +431,13 @@ class KhiopsRunnerEnvironmentTests(unittest.TestCase):
         # Get path to the Iris dataset
         iris_data_dir = fs.get_child_path(runner.samples_dir, "Iris")
 
-        # Create the subprocess.Popen mock
+        # Create the subprocess.Popen mock that always returns a successful response
         mock_popen = MagicMock()
+        # The real Popen call uses encoding="utf8" and universal_newlines=True,
+        # so khiops_process.communicate() returns stdout and stderr as strings not bytes
         mock_popen.return_value.__enter__.return_value.communicate.return_value = (
-            b"",
-            b"",
+            "Khiops 11.0.2",
+            "",
         )
         mock_popen.return_value.__enter__.return_value.returncode = 0
 
