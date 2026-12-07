@@ -1,34 +1,37 @@
 // Scenario for task evaluate_predictor
 // Dictionary file settings
 ClassManagement.OpenFile
-ClassFileName ModelingCustomer.kdic //
+ClassFileName __dictionaryFilePath__
 OK
 
 // Evaluate predictor settings
 LearningTools.EvaluatePredictors
-MainTargetModality
+MainTargetModality __mainTargetValue__
 EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.List.Key
-EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName Customer.csv //
-EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.List.Key Services
-EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName ServicesBidon.csv //
-EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.List.Key Services/Usages
-EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName UsagesBidon.csv //
-EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.List.Key Address
-EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName AddressBidon.csv //
-EvaluationDatabase.DatabaseSpec.Data.HeaderLineUsed true
-EvaluationDatabase.DatabaseSpec.Data.FieldSeparator
+EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName __dataTablePath__
+LOOP __additionalDataTables__
+EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.List.Key __dataPath__
+EvaluationDatabase.DatabaseSpec.Data.DatabaseFiles.DataTableName __filePath__
+END LOOP
+EvaluationDatabase.DatabaseSpec.Data.HeaderLineUsed __headerLine__
+EvaluationDatabase.DatabaseSpec.Data.FieldSeparator __fieldSeparator__
+IF __detectFormat__
 EvaluationDatabase.DatabaseSpec.Data.DatabaseFormatDetector.DetectFileFormat
-EvaluationDatabase.DatabaseSpec.Sampling.SampleNumberPercentage 100.0
-EvaluationDatabase.DatabaseSpec.Sampling.SamplingMode Include sample
-EvaluatedPredictors.List.Key Customer
-EvaluationDatabase.DatabaseSpec.Selection.SelectionAttribute
-EvaluationDatabase.DatabaseSpec.Selection.SelectionValue
+END IF
+EvaluationDatabase.DatabaseSpec.Sampling.SampleNumberPercentage __samplePercentage__
+EvaluationDatabase.DatabaseSpec.Sampling.SamplingMode __samplingMode__
+EvaluatedPredictors.List.Key __trainDictionaryName__
+EvaluationDatabase.DatabaseSpec.Selection.SelectionAttribute __selectionVariable__
+EvaluationDatabase.DatabaseSpec.Selection.SelectionValue __selectionValue__
 ExportAsXls false
-EvaluationFileName CustomerResults\CustomerAnalysisResults.khj //
+EvaluationFileName __evaluationReportFilePath__
 
 // Evaluate predictor
 EvaluatePredictors
 Exit
+
+Exit // Close
+OK // Close
 
 // End of scenario for task evaluate_predictor
 

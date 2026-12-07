@@ -6,14 +6,12 @@
 ######################################################################################
 """Tests for the khiops.core module"""
 import glob
-import io
 import json
 import math
 import os
 import pathlib
 import shutil
 import tempfile
-import textwrap
 import unittest
 import warnings
 from copy import copy
@@ -27,9 +25,7 @@ import khiops.core as kh
 import khiops.core.internals.filesystems as fs
 from khiops.core import KhiopsRuntimeError, api
 from khiops.core.api import _deprecate_legacy_data_path
-from khiops.core.internals.io import KhiopsOutputWriter
 from khiops.core.internals.runner import KhiopsLocalRunner, KhiopsRunner
-from khiops.core.internals.scenario import ConfigurableKhiopsScenario
 from khiops.core.internals.version import KhiopsVersion
 from tests.test_helper import KhiopsTestHelper
 
@@ -751,8 +747,8 @@ class KhiopsCoreIOTests(unittest.TestCase):
                     # Compare the reference with the output
                     assert_files_equal(
                         self,
-                        test_runner.ref_scenario_path,
-                        test_runner.output_scenario_path,
+                        test_runner.ref_parameters_json_path,
+                        test_runner.parameters_json_path,
                         line_comparator=scenario_line_comparator,
                     )
 
@@ -811,8 +807,8 @@ class KhiopsCoreIOTests(unittest.TestCase):
                 # Compare the reference with the output
                 assert_files_equal(
                     self,
-                    test_runner.ref_scenario_path,
-                    test_runner.output_scenario_path,
+                    test_runner.ref_parameters_json_path,
+                    test_runner.parameters_json_path,
                     line_comparator=scenario_line_comparator,
                 )
 
@@ -2900,24 +2896,43 @@ class ScenarioWriterRunner(KhiopsRunner):
     def _create_scenario_file(self, task):
         return self.execution_scenario_path
 
-    def _write_task_scenario_file(
+    @property
+    def ref_parameters_json_path(self):
+        assert self.subtest_name is not None
+        return os.path.join(self.ref_scenario_dir, f"{self.subtest_name}_params_.json")
+
+    @property
+    def parameters_json_path(self):
+        assert self.subtest_name is not None
+        return os.path.join(
+            self.output_scenario_dir, f"{self.subtest_name}_params_.json"
+        )
+
+    def _create_parameters_json_file(self, task):
+        return self.parameters_json_path
+
+    def _write_task_scenario_and_parameters_files(
         self, task, task_args, system_settings, force_ansi_scenario=False
     ):
         """Create the scenario and compare it to a reference"""
-        # Create the execution scenario files with the parent method
-        scenario_path = super()._write_task_scenario_file(
+        # Create the execution scenario and parameters files with the parent method
+        (
+            scenario_path,
+            parameters_path,
+        ) = super()._write_task_scenario_and_parameters_files(
             task, task_args, system_settings
         )
 
-        # Create the reference if does not exists
+        # Create the references they do not exist
         if self.create_ref:
             os.makedirs(self.ref_scenario_dir, exist_ok=True)
             shutil.copy(self.output_scenario_path, self.ref_scenario_path)
+            shutil.copy(self.parameters_json_path, self.ref_parameters_json_path)
 
         # Copy the execution scenario (which is erased) to compare afterwards
         shutil.copy(self.execution_scenario_path, self.output_scenario_path)
 
-        return scenario_path
+        return scenario_path, parameters_path
 
     def run(
         self,
@@ -2961,6 +2976,7 @@ class ScenarioWriterRunner(KhiopsRunner):
         self,
         tool_name,
         scenario_path,
+        parameters_path,
         command_line_options,
         trace,
     ):
@@ -3208,259 +3224,6 @@ class KhiopsCoreVariousTests(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 KhiopsVersion(version)
-
-    def test_scenario_generation(self):
-        """Test the scenario generation from template and arguments"""
-        templates = {
-            "raw_lines": """
-            // A scenario comment
-            SomeStatement
-
-            AnotherStatementWithAValue a_value
-            """,
-            "opt_argument": """
-            __OPT__
-            __opt_argument__
-            A.Statement
-            Another.StatementWithValue some_value
-            __END_OPT__
-            """,
-            "single_type_list_argument": """
-            __LIST__
-            __list_argument__
-            Prologue.Statement
-            Another.Prologue.Statement
-            ListArgument.InsertItemAfter
-            ListArgument.SingleTupleValue
-            __END_LIST__
-            """,
-            "tuple_type_list_argument": """
-            __LIST__
-            __list_argument__
-            ListArgument.InsertItemAfter
-            ListArgument.FirstTupleValue
-            ListArgument.SecondTupleValue
-            ListArgument.ThirdTupleValue
-            __END_LIST__
-            """,
-            "dict_argument": """
-            __DICT__
-            __dict_argument__
-            Prologue.Statement
-            DictArgument.Key
-            DictArgument.Value
-            __END_DICT__
-            """,
-        }
-
-        arguments = {
-            ("raw_lines", "default"): {},
-            ("opt_argument", "true"): {"__opt_argument__": "true"},
-            ("opt_argument", "false"): {"__opt_argument__": "false"},
-            ("single_type_list_argument", "default"): {
-                "__list_argument__": ["Val1", "Val2"]
-            },
-            ("tuple_type_list_argument", "default"): {
-                "__list_argument__": [
-                    ("Val11", "Val12", "Val13"),
-                    ("Val21", "Val22", "Val23"),
-                ]
-            },
-            ("dict_argument", "default"): {
-                "__dict_argument__": {"Key1": "Val1", "Key2": "Val2"}
-            },
-            ("dict_argument", "list_input"): {"__dict_argument__": ["Key1", "Key2"]},
-        }
-
-        expected_scenarios = {
-            (
-                "raw_lines",
-                "default",
-            ): """
-            // A scenario comment
-            SomeStatement
-
-            AnotherStatementWithAValue a_value
-            """,
-            (
-                "opt_argument",
-                "true",
-            ): """
-            A.Statement
-            Another.StatementWithValue some_value
-            """,
-            ("opt_argument", "false"): "",
-            (
-                "single_type_list_argument",
-                "default",
-            ): """
-            Prologue.Statement
-            Another.Prologue.Statement
-            ListArgument.InsertItemAfter
-            ListArgument.SingleTupleValue Val1
-            ListArgument.InsertItemAfter
-            ListArgument.SingleTupleValue Val2
-            """,
-            (
-                "tuple_type_list_argument",
-                "default",
-            ): """
-            ListArgument.InsertItemAfter
-            ListArgument.FirstTupleValue Val11
-            ListArgument.SecondTupleValue Val12
-            ListArgument.ThirdTupleValue Val13
-            ListArgument.InsertItemAfter
-            ListArgument.FirstTupleValue Val21
-            ListArgument.SecondTupleValue Val22
-            ListArgument.ThirdTupleValue Val23
-            """,
-            (
-                "dict_argument",
-                "default",
-            ): """
-            Prologue.Statement
-            DictArgument.Key Key1
-            DictArgument.Value Val1
-            DictArgument.Key Key2
-            DictArgument.Value Val2
-            """,
-            (
-                "dict_argument",
-                "list_input",
-            ): """
-            Prologue.Statement
-            DictArgument.Key Key1
-            DictArgument.Value true
-            DictArgument.Key Key2
-            DictArgument.Value true
-            """,
-        }
-
-        for (
-            template_name,
-            argument_set,
-        ), expected_scenario in expected_scenarios.items():
-            with self.subTest(template_name=template_name, argument_set=argument_set):
-                # Dedent the template and the expected scenario
-                template_code = textwrap.dedent(templates[template_name]).lstrip()
-                expected_scenario = textwrap.dedent(expected_scenario).lstrip()
-
-                # Detemplatize the scenario with the fixture arguments
-                stream = io.BytesIO()
-                writer = KhiopsOutputWriter(stream)
-                scenario = ConfigurableKhiopsScenario(template_code)
-                scenario.write(writer, arguments[template_name, argument_set])
-                output_scenario = stream.getvalue().decode("ascii").replace("\r", "")
-
-                # Compare the output scenario and the expected fixture
-                self.assertEqual(output_scenario, expected_scenario)
-
-    def test_invalid_templates(self):
-        # Define the fixtures
-        templates = {
-            "invalid_keyword": """
-            __SECTION__
-            Statement
-            __END__SECTION__
-            """,
-            "invalid_statement": """
-            __OPT__
-            __opt_argument__
-            invalid_statement.NotValid
-            __END_OPT__
-            """,
-            "opt_no_arg": """
-            __OPT__
-            Statement
-            __END_OPT__
-            """,
-            "opt_no_end": """
-            __OPT__
-            Statement
-            """,
-            "list_no_arg": """
-            __LIST__
-            Argument.InsertItemAfter
-            Argument.Value
-            __END_LIST__
-            """,
-            "list_bad_arg": """
-            __LIST__
-            list_argument
-            Argument.InsertItemAfter
-            Argument.Value
-            __END_LIST__
-            """,
-            "list_no_insert": """
-            __LIST__
-            __list_argument__
-            Argument.NoInsert
-            Argument.Value
-            __END_LIST__
-            """,
-            "list_too_few_lines": """
-            __LIST__
-            __list_argument__
-            __END_LIST__
-            """,
-            "list_no_end": """
-            __LIST__
-            __list_argument__
-            """,
-            "list_no_value": """
-            __LIST__
-            __list_argument__
-            Prologue.FirstStatement
-            Argument.InsertItemAfter
-            __END_LIST__
-            """,
-            "dict_no_arg": """
-            __DICT__
-            Argument.Key
-            Argument.Value
-            __END_DICT__
-            """,
-            "dict_no_key": """
-            __DICT__
-            __dict_value__
-            Argument.KeyValue
-            Argument.Value
-            __END_DICT__
-            """,
-            "dict_too_few_lines": """
-            __DICT__
-            __dict_argument__
-            __END_DICT__
-            """,
-            "dict_no_end": """
-            __DICT__
-            __dict_argument__
-            """,
-        }
-        # pylint: disable=line-too-long
-        error_msgs = {
-            "invalid_keyword": "Expected keyword __DICT__, __OPT__ or __LIST__",
-            "invalid_statement": "Statement must contain only alphabetic characters and '.'",
-            "opt_no_arg": "__OPT__ template parameter name does not conform to the __param__ notation",
-            "opt_no_end": "__OPT__ section has no matching __END_OPT__",
-            "list_no_arg": "__LIST__ template parameter name does not conform to the __param__ notation",
-            "list_bad_arg": "__LIST__ template parameter name does not conform to the __param__ notation",
-            "list_no_insert": "__LIST__ section does not contain list statement ending with '.InsertItemAfter'",
-            "list_too_few_lines": "__LIST__ section must have at least 3 statements",
-            "list_no_end": "__LIST__ section has no matching __END_LIST__",
-            "list_no_value": "__LIST__ section does not contain any value statement",
-            "dict_no_arg": "__DICT__ template parameter name does not conform to the __param__ notation",
-            "dict_no_key": "__DICT__ key statement must end with '.Key'",
-            "dict_too_few_lines": "__DICT__ section must have at least 2 statements",
-            "dict_no_end": "__DICT__ section has no matching __END_DICT__",
-        }
-        # pylint: enable=line-too-long
-
-        # Test that the templates fail with the proper message
-        for template_name, template_code in templates.items():
-            with self.subTest(template_name=template_name, template_code=template_code):
-                with self.assertRaisesRegex(ValueError, error_msgs[template_name]):
-                    ConfigurableKhiopsScenario(template_code)
 
     def test_raise_exception_on_error_case_without_a_message(self):
         with self.assertRaises(KhiopsRuntimeError) as context:
