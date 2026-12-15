@@ -6,6 +6,7 @@
 ######################################################################################
 """Various integration tests"""
 
+import io
 import os
 import platform
 import shutil
@@ -19,12 +20,14 @@ from unittest.mock import MagicMock, patch
 import khiops.core as kh
 import khiops.core.internals.filesystems as fs
 import khiops.core.internals.runner as runner_module
-from khiops import tools
+from khiops import get_compatible_khiops_version, tools
 from khiops.core.exceptions import KhiopsEnvironmentError
+from khiops.core.internals.common import CommandLineOptions
 from khiops.core.internals.runner import (
     KhiopsLocalRunner,
     _build_khiops_process_environment,
 )
+from khiops.core.internals.version import KhiopsVersion
 from khiops.extras.docker import KhiopsDockerRunner
 from khiops.sklearn.estimators import KhiopsClassifier
 from tests.test_helper import KhiopsTestHelper
@@ -422,22 +425,90 @@ class KhiopsRunnerEnvironmentTests(unittest.TestCase):
         self.assertEqual(final_environment["KHIOPS_TMP_DIR"], "/isolated/tmp")
         self.assertEqual(final_environment["HOME"], "/isolated/home")
 
+    def test_command_line_options_include_progression_file(self):
+        """Test batch command options enable Khiops progression output."""
+        command_line_options = CommandLineOptions()
+
+        self.assertEqual(
+            command_line_options.build_command_line_options("scenario._kh"),
+            ["-b", "-i", "scenario._kh", "-p", "/dev/stdout"],
+        )
+
+    def test_windows_khiops_11_0_2_uses_blocking_subprocess(self):
+        """Test Windows Khiops 11.0.2 does not track progression asynchronously."""
+        runner = object.__new__(KhiopsLocalRunner)
+        runner._environment = {}
+        runner._mpi_command_args = []
+        runner._khiops_version = KhiopsVersion("11.0.2")
+        runner._progress_events = None
+
+        progression_output = (
+            "2026-10-30 16:52:56     progression_start\n"
+            "2026-10-30 16:52:56     Completed task  15\n"
+            "2026-10-30 16:52:56     progression_stop\n"
+        )
+        mock_popen = MagicMock()
+        mocked_process = mock_popen.return_value.__enter__.return_value
+        mocked_process.communicate.return_value = (progression_output, "")
+        mocked_process.returncode = 0
+
+        with patch.object(runner_module.platform, "system", return_value="Windows"):
+            with patch.object(
+                runner_module,
+                "_build_khiops_process_environment",
+                return_value={},
+            ):
+                with patch.object(
+                    KhiopsLocalRunner, "_tool_path", return_value="khiops"
+                ):
+                    with patch.object(
+                        runner_module.subprocess, "Popen", mock_popen
+                    ):
+                        return_code, stdout, stderr = runner._run(
+                            "khiops",
+                            "scenario._kh",
+                            CommandLineOptions(),
+                            False,
+                        )
+
+        self.assertEqual(return_code, 0)
+        self.assertEqual(stdout, progression_output)
+        self.assertEqual(stderr, "")
+        self.assertEqual(runner._progress_events, [])
+        mocked_process.communicate.assert_called_once_with()
+        mocked_process.wait.assert_not_called()
+        self.assertEqual(
+            mock_popen.call_args.args[0],
+            ["khiops", "-b", "-i", "scenario._kh"],
+        )
+
     def test_khiops_and_khiops_coclustering_are_run_with_mpi(self):
         """Test that MODL and MODL_Coclustering are run with MPI"""
 
         # Get current runner
         runner = kh.get_runner()
+        # no need to mock return call to khiops_version task as runner khiops_version is preset with static compatible version
+        runner._khiops_version = get_compatible_khiops_version()
 
         # Get path to the Iris dataset
         iris_data_dir = fs.get_child_path(runner.samples_dir, "Iris")
 
-        # Create the subprocess.Popen mock that always returns a successful response
+        # Create the subprocess.Popen mock
+        # Mock run_khiops_in_subprocess to return a successful subprocess wait result
+        # with empty stdout and stderr (not using communicate() to avoid blocking for
+        # progress tracking)
+        # Windows with Khiops <= 11.0.2 uses communicate() as a compatibility fallback.
         mock_popen = MagicMock()
-        # The real Popen call uses encoding="utf8" and universal_newlines=True,
-        # so khiops_process.communicate() returns stdout and stderr as strings not bytes
-        mock_popen.return_value.__enter__.return_value.communicate.return_value = (
-            "Khiops 11.0.2",
-            "",
+        mocked_process = mock_popen.return_value.__enter__.return_value
+        # mock khiops.check_database() return code (O) and return stdout/stderr values (empty string)
+        mocked_process.communicate.return_value = ("", "")
+        mocked_process.stdout = io.StringIO()
+        mocked_process.stderr = io.StringIO()
+        mocked_process.returncode = 0
+        mocked_process.wait.return_value = 0
+        windows_without_progress = (
+            platform.system() == "Windows"
+            and runner.khiops_version <= KhiopsVersion("11.0.2")
         )
         mock_popen.return_value.__enter__.return_value.returncode = 0
 
@@ -449,6 +520,14 @@ class KhiopsRunnerEnvironmentTests(unittest.TestCase):
                 "Iris",
                 fs.get_child_path(iris_data_dir, "Iris.txt"),
             )
+
+        self.assertEqual(runner._progress_events, [])
+        if windows_without_progress:
+            mocked_process.communicate.assert_called_once_with()
+            mocked_process.wait.assert_not_called()
+        else:
+            mocked_process.communicate.assert_not_called()
+            mocked_process.wait.assert_called_once_with()
 
         # Check that the mocked Popen call arguments list starts with the MPI
         # arguments, followed by the Khiops command
@@ -463,6 +542,9 @@ class KhiopsRunnerEnvironmentTests(unittest.TestCase):
         # Run Khiops Coclustering through an API function, using the mocked Popen
         # to capture its arguments
         # Nest context managers for Python 3.8 compatibility
+        mocked_process.communicate.reset_mock()
+        # mock khiops.train_coclustering() return code (O) and return stdout/stderr values (empty string) - same as check_database() above
+        mocked_process.wait.reset_mock()
         with patch("subprocess.Popen", mock_popen):
             with tempfile.TemporaryDirectory() as temp_dir:
                 kh.train_coclustering(
@@ -472,6 +554,14 @@ class KhiopsRunnerEnvironmentTests(unittest.TestCase):
                     ["SepalLength", "PetalLength"],
                     fs.get_child_path(temp_dir, "IrisCoclusteringResults.khcj"),
                 )
+
+        self.assertEqual(runner._progress_events, [])
+        if windows_without_progress:
+            mocked_process.communicate.assert_called_once_with()
+            mocked_process.wait.assert_not_called()
+        else:
+            mocked_process.communicate.assert_not_called()
+            mocked_process.wait.assert_called_once_with()
 
         # Check that the mocked Popen call arguments list starts with the MPI
         # arguments, followed by the Khiops Coclustering command
