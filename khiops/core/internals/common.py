@@ -132,10 +132,13 @@ class CommandLineOptions:
         print(command_line_options)
         return "Khiops command line options: " + " ".join(command_line_options)
 
-    def build_command_line_options(self, scenario_path):
+    def build_command_line_options(self, scenario_path, redirect_progress_to_stdout=True):
         # Enable batch execution
         command_line_options = ["-b"]
         command_line_options += ["-i", scenario_path]
+        if redirect_progress_to_stdout:
+            # Enable automatically progress file and redirect to stdout in order to track progress during execution
+            command_line_options += ["-p", "/dev/stdout"]
         if self.output_scenario_path:
             command_line_options += ["-o", self.output_scenario_path]
         if self.log_file_path:

@@ -9,6 +9,8 @@
 ## Unreleased
 
 ### Added
+- (`core`) Progress tracking during local Khiops batch execution by redirecting
+  the Khiops progress file to stdout. (requires Khiops > 11.0.2 on Windows)
 - (`core`) The `set_default_max_cores`, `set_default_memory_limit_mb` and
   `set_default_temp_dir` functions, and their `get_default_*` counterparts, to
   set process-wide defaults for the maximum number of CPU cores, the memory
