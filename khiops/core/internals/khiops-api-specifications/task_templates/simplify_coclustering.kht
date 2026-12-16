@@ -1,0 +1,32 @@
+// Resource settings
+
+AnalysisSpec.SystemParameters.MemoryLimit __memoryLimitMb__    // Memory limit in MB
+AnalysisSpec.SystemParameters.MaxCoreNumber __maxCores__      // Max number of processor cores
+AnalysisSpec.SystemParameters.TemporaryDirectoryName __tempDir__    // Temp file directory
+
+// Simplify coclustering settings
+LearningTools.PostProcessCoclustering
+SelectInputCoclustering
+InputCoclusteringFileName __coclusteringFilePath__    // Comment to avoid a parsing error as path can contain double slash
+OK
+PostProcessingSpec.MaxPreservedInformation __maxPreservedInformation__
+PostProcessingSpec.MaxCellNumber __maxCells__
+PostProcessingSpec.MaxTotalPartNumber __maxTotalParts__
+LOOP __maxPartNumbers__
+PostProcessingSpec.PostProcessedAttributes.List.Key __dataPath__    // Comment to avoid a parsing error as path can contain double slash
+PostProcessingSpec.PostProcessedAttributes.MaxPartNumber __maxPartNumber__
+END LOOP
+
+// Output settings
+PostProcessedCoclusteringFileName __simplifiedCoclusteringFilePath__    // Comment to avoid a parsing error as path can contain double slash
+
+// Simplify Coclustering
+PostProcessCoclustering
+Exit
+
+Exit // Close
+OK // Close
+
+// Exit Khiops
+ClassManagement.Quit
+OK
